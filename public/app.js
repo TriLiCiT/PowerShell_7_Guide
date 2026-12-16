@@ -15,11 +15,14 @@ const state = {
   module: 'ALL',
   onlySaved: false,
   selectedId: null,
+  activeTab: 'overview',
+  currentDetail: null,
   saved: loadSavedIds(),
   filtersPopulated: false,
   allFilteredRows: [],
   visibleLimit: 150,
   builder: {
+    customArgs: '',
     flags: new Set(),
     pipe: ''
   }
@@ -202,9 +205,17 @@ function renderRows() {
 }
 
 function buildSnippet(cmdName) {
-  const flags = [...state.builder.flags].join(' ');
-  const base = flags ? `${cmdName} ${flags}` : cmdName;
-  return state.builder.pipe ? `${base} ${state.builder.pipe}` : base;
+  const parts = [cmdName];
+  if (state.builder.customArgs.trim()) {
+    parts.push(state.builder.customArgs.trim());
+  }
+  if (state.builder.flags.size) {
+    parts.push([...state.builder.flags].join(' '));
+  }
+  if (state.builder.pipe) {
+    parts.push(state.builder.pipe);
+  }
+  return parts.join(' ');
 }
 
 function getRiskClass(risk = '') {
@@ -213,22 +224,12 @@ function getRiskClass(risk = '') {
   return 'risk-warn';
 }
 
-async function inspectCommand(name, id) {
-  state.selectedId = id;
-  state.builder.flags.clear();
-  state.builder.pipe = '';
-
-  document.querySelectorAll('#resultsBody tr').forEach((tr) => {
-    const match = tr.dataset.id === id;
-    tr.classList.toggle('selected', match);
-    if (match) tr.scrollIntoView({ block: 'nearest' });
-  });
-
-  const res = await fetch(`/api/commands/${encodeURIComponent(name)}`);
-  if (!res.ok || !els.detailDrawer) return;
-  const info = await res.json();
+function renderDrawer() {
+  if (!els.detailDrawer || !state.currentDetail) return;
+  const info = state.currentDetail;
   const cmd = info.command;
   const exp = cmd.explanation || {};
+  const isSaved = state.saved.has(cmd.id);
 
   const availableFlags = ['-Verbose', '-ErrorAction Stop'];
   if (exp.supportsShouldProcess) {
@@ -238,95 +239,206 @@ async function inspectCommand(name, id) {
   const pipeOptions = [
     { label: 'None', value: '' },
     { label: 'Format-Table', value: '| Format-Table -AutoSize' },
+    { label: 'Where-Object', value: '| Where-Object { $_ }' },
     { label: 'Select *', value: '| Select-Object *' },
     { label: 'GridView', value: '| Out-GridView' },
     { label: 'Export CSV', value: `| Export-Csv ".\\${cmd.name}.csv" -NoTypeInformation` }
   ];
 
-  els.detailDrawer.classList.remove('empty');
-  els.detailDrawer.innerHTML = `
-    <div class="drawer-header">
-      <div>
-        <h2>${escapeHtml(cmd.name)}</h2>
-        <span class="risk-badge ${getRiskClass(exp.risk)}">${escapeHtml(exp.risk || 'Standard')}</span>
-      </div>
-      <button type="button" class="btn btn-ghost" id="filterModuleBtn" title="Filter table to this module">Filter Module</button>
-    </div>
+  let tabBodyHtml = '';
 
-    <div class="explain-card">
-      <p>${escapeHtml(exp.plainEnglish || '')}</p>
-      <p><strong>Module Role:</strong> ${escapeHtml(exp.moduleSummary || '')}</p>
-    </div>
+  if (state.activeTab === 'overview') {
+    tabBodyHtml = `
+      <div class="explain-card">
+        <p><strong>What it does:</strong> ${escapeHtml(exp.plainEnglish || '')}</p>
+        <p><strong>Pipeline behavior:</strong> ${escapeHtml(exp.pipelineRole || '')}</p>
+        <p><strong>Module (${escapeHtml(cmd.moduleName)}):</strong> ${escapeHtml(exp.moduleSummary || '')}</p>
+        <p><strong>Privileges:</strong> ${escapeHtml(exp.elevationNote || '')}</p>
+      </div>
 
-    <div class="anatomy-grid">
-      <div class="anatomy-box">
-        <span>Verb (${escapeHtml(exp.category || 'Action')})</span>
-        <strong>${escapeHtml(cmd.verb)}</strong>
+      <div class="anatomy-grid">
+        <div class="anatomy-box">
+          <span>Verb (${escapeHtml(exp.category || 'Action')})</span>
+          <strong>${escapeHtml(cmd.verb)}</strong>
+        </div>
+        <div class="anatomy-box">
+          <span>Noun (${escapeHtml(exp.humanNoun || cmd.noun)})</span>
+          <strong>${escapeHtml(cmd.noun)}</strong>
+        </div>
+        <div class="anatomy-box">
+          <span>Command Type</span>
+          <strong>${escapeHtml(cmd.commandType)}</strong>
+        </div>
+        <div class="anatomy-box">
+          <span>Version</span>
+          <strong>${escapeHtml(cmd.version)}</strong>
+        </div>
       </div>
-      <div class="anatomy-box">
-        <span>Target Noun</span>
-        <strong>${escapeHtml(cmd.noun)}</strong>
-      </div>
-      <div class="anatomy-box">
-        <span>Command Type</span>
-        <strong>${escapeHtml(cmd.commandType)}</strong>
-      </div>
-      <div class="anatomy-box">
-        <span>Module / Version</span>
-        <strong>${escapeHtml(cmd.version)}</strong>
-      </div>
-    </div>
 
-    <span class="section-title">Interactive Pipeline &amp; Safety Builder</span>
-    <div class="builder-pills" id="flagPills">
-      ${availableFlags
-        .map((flag) => `<button type="button" class="toggle-pill" data-flag="${escapeHtml(flag)}">${escapeHtml(flag)}</button>`)
-        .join('')}
-    </div>
-    <div class="builder-pills" id="pipePills">
-      ${pipeOptions
+      <span class="section-title">Entries in PowerShell 7.1 Dataset (${info.variants.length})</span>
+      <div class="variant-list">
+        ${info.variants
+          .map(
+            (v) => `
+          <div class="variant-item">
+            <div>
+              <code>${escapeHtml(v.name)}</code> · <span>${escapeHtml(v.moduleName)}</span>
+            </div>
+            <span class="tag">v${escapeHtml(v.version)}</span>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+  } else if (state.activeTab === 'examples') {
+    tabBodyHtml = `
+      <span class="section-title">Interactive Command &amp; Pipeline Builder</span>
+      <input
+        type="text"
+        id="customArgsInput"
+        class="custom-arg-input"
+        value="${escapeHtml(state.builder.customArgs)}"
+        placeholder="Optional arguments, e.g. -Name *Net* or -Path C:\\Temp"
+      />
+
+      <div class="builder-pills" id="flagPills">
+        ${availableFlags
+          .map((flag) => {
+            const active = state.builder.flags.has(flag) ? 'active' : '';
+            return `<button type="button" class="toggle-pill ${active}" data-flag="${escapeHtml(flag)}">${escapeHtml(flag)}</button>`;
+          })
+          .join('')}
+      </div>
+
+      <div class="builder-pills" id="pipePills">
+        ${pipeOptions
+          .map((p) => {
+            const active = state.builder.pipe === p.value ? 'active' : '';
+            return `<button type="button" class="toggle-pill ${active}" data-pipe="${escapeHtml(p.value)}">${escapeHtml(p.label)}</button>`;
+          })
+          .join('')}
+      </div>
+
+      <div class="code-box" id="snippetBox">${escapeHtml(buildSnippet(cmd.name))}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.8rem;">
+        <button type="button" class="btn btn-primary btn-sm" id="copyBuiltBtn">Copy Built Command</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="copyHelpBtn">Get-Help -Full</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="copyExamplesBtn">Get-Help -Examples</button>
+      </div>
+
+      <span class="section-title">Practical Usage Patterns</span>
+      ${(exp.examples || [])
         .map(
-          (p, i) =>
-            `<button type="button" class="toggle-pill ${i === 0 ? 'active' : ''}" data-pipe="${escapeHtml(p.value)}">${escapeHtml(p.label)}</button>`
+          (ex, idx) => `
+        <div class="example-card">
+          <div class="example-top">
+            <span>${escapeHtml(ex.title)}</span>
+            <button type="button" class="btn btn-ghost btn-sm" data-copy-ex="${idx}">Copy</button>
+          </div>
+          <code>${escapeHtml(ex.code)}</code>
+        </div>
+      `
         )
         .join('')}
-    </div>
+    `;
+  } else {
+    tabBodyHtml = `
+      ${
+        info.relatedByNoun?.length
+          ? `
+        <span class="section-title">Other Commands with Noun "${escapeHtml(cmd.noun)}"</span>
+        <div class="related-list">
+          ${info.relatedByNoun
+            .map(
+              (rel) =>
+                `<span class="related-pill" data-jump="${escapeHtml(rel.name)}" data-jump-id="${escapeHtml(rel.id)}">${escapeHtml(rel.name)}</span>`
+            )
+            .join('')}
+        </div>
+      `
+          : ''
+      }
 
-    <div class="code-box" id="snippetBox">${escapeHtml(cmd.name)}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
-      <button type="button" class="btn btn-primary" id="copyBuiltBtn">Copy Command</button>
-      <button type="button" class="btn btn-ghost" id="copyHelpBtn">Copy Get-Help -Full</button>
-      <button type="button" class="btn btn-ghost" id="copyExamplesBtn">Copy -Examples</button>
-    </div>
+      ${
+        info.relatedSameVerbInModule?.length
+          ? `
+        <span class="section-title">Same Verb (${escapeHtml(cmd.verb)}) in ${escapeHtml(cmd.moduleName)}</span>
+        <div class="related-list">
+          ${info.relatedSameVerbInModule
+            .map(
+              (rel) =>
+                `<span class="related-pill" data-jump="${escapeHtml(rel.name)}" data-jump-id="${escapeHtml(rel.id)}">${escapeHtml(rel.name)}</span>`
+            )
+            .join('')}
+        </div>
+      `
+          : ''
+      }
 
-    ${
-      info.relatedByNoun?.length
-        ? `
-      <span class="section-title">Other Actions on "${escapeHtml(cmd.noun)}"</span>
+      <span class="section-title">More Commands in ${escapeHtml(cmd.moduleName)}</span>
       <div class="related-list">
-        ${info.relatedByNoun
+        ${info.relatedInModule
           .map(
             (rel) =>
               `<span class="related-pill" data-jump="${escapeHtml(rel.name)}" data-jump-id="${escapeHtml(rel.id)}">${escapeHtml(rel.name)}</span>`
           )
           .join('')}
       </div>
-    `
-        : ''
-    }
+    `;
+  }
 
-    <span class="section-title">More from ${escapeHtml(cmd.moduleName)}</span>
-    <div class="related-list">
-      ${info.relatedInModule
-        .map(
-          (rel) =>
-            `<span class="related-pill" data-jump="${escapeHtml(rel.name)}" data-jump-id="${escapeHtml(rel.id)}">${escapeHtml(rel.name)}</span>`
-        )
-        .join('')}
+  els.detailDrawer.classList.remove('empty');
+  els.detailDrawer.innerHTML = `
+    <div class="drawer-header">
+      <div>
+        <h2>${escapeHtml(cmd.name)}</h2>
+        <div class="badge-row">
+          <span class="risk-badge ${getRiskClass(exp.risk)}">${escapeHtml(exp.risk || 'Standard')}</span>
+          ${exp.likelyNeedsAdmin ? '<span class="admin-badge">Admin Recommended</span>' : ''}
+        </div>
+      </div>
+      <div style="display:flex;gap:0.35rem;">
+        <button type="button" class="btn btn-ghost btn-sm" id="drawerStarBtn">${isSaved ? '★ Saved' : '☆ Save'}</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="filterModuleBtn" title="Filter table to this module">Module</button>
+      </div>
     </div>
+
+    <div class="tabs" id="inspectorTabs">
+      <button type="button" class="tab-btn ${state.activeTab === 'overview' ? 'active' : ''}" data-tab="overview">Overview</button>
+      <button type="button" class="tab-btn ${state.activeTab === 'examples' ? 'active' : ''}" data-tab="examples">Examples &amp; Builder</button>
+      <button type="button" class="tab-btn ${state.activeTab === 'related' ? 'active' : ''}" data-tab="related">Related</button>
+    </div>
+
+    ${tabBodyHtml}
   `;
 
+  document.getElementById('inspectorTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tab]');
+    if (!btn) return;
+    state.activeTab = btn.dataset.tab;
+    renderDrawer();
+  });
+
+  document.getElementById('drawerStarBtn')?.addEventListener('click', () => {
+    if (state.saved.has(cmd.id)) state.saved.delete(cmd.id);
+    else state.saved.add(cmd.id);
+    persistSaved();
+    renderRows();
+    renderDrawer();
+  });
+
+  document.getElementById('filterModuleBtn')?.addEventListener('click', () => {
+    state.module = cmd.moduleName;
+    if (els.moduleSelect) els.moduleSelect.value = cmd.moduleName;
+    fetchCommands();
+  });
+
   const snippetBox = document.getElementById('snippetBox');
+  document.getElementById('customArgsInput')?.addEventListener('input', (e) => {
+    state.builder.customArgs = e.target.value;
+    if (snippetBox) snippetBox.textContent = buildSnippet(cmd.name);
+  });
 
   document.getElementById('flagPills')?.addEventListener('click', (e) => {
     const pill = e.target.closest('[data-flag]');
@@ -369,15 +481,37 @@ async function inspectCommand(name, id) {
     notify(`Copied: ${snippet}`);
   });
 
-  document.getElementById('filterModuleBtn')?.addEventListener('click', () => {
-    state.module = cmd.moduleName;
-    if (els.moduleSelect) els.moduleSelect.value = cmd.moduleName;
-    fetchCommands();
+  els.detailDrawer.querySelectorAll('[data-copy-ex]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.copyEx);
+      const ex = exp.examples?.[idx];
+      if (!ex) return;
+      navigator.clipboard.writeText(ex.code);
+      notify(`Copied example: ${ex.code}`);
+    });
   });
 
   els.detailDrawer.querySelectorAll('.related-pill').forEach((pill) => {
     pill.addEventListener('click', () => inspectCommand(pill.dataset.jump, pill.dataset.jumpId));
   });
+}
+
+async function inspectCommand(name, id) {
+  state.selectedId = id;
+  state.builder.flags.clear();
+  state.builder.pipe = '';
+  state.builder.customArgs = '';
+
+  document.querySelectorAll('#resultsBody tr').forEach((tr) => {
+    const match = tr.dataset.id === id;
+    tr.classList.toggle('selected', match);
+    if (match) tr.scrollIntoView({ block: 'nearest' });
+  });
+
+  const res = await fetch(`/api/commands/${encodeURIComponent(name)}`);
+  if (!res.ok || !els.detailDrawer) return;
+  state.currentDetail = await res.json();
+  renderDrawer();
 }
 
 // Event bindings
@@ -466,7 +600,6 @@ els.resetBtn?.addEventListener('click', () => {
   fetchCommands();
 });
 
-// Keyboard shortcuts: '/' focuses search, ArrowUp/ArrowDown steps through visible commands
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && document.activeElement !== els.searchBox) {
     e.preventDefault();

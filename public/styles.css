@@ -60,18 +60,19 @@ body {
   border: 1px solid transparent;
   border-radius: 8px;
   padding: 0.5rem 0.9rem;
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
 }
+.btn-sm { padding: 0.35rem 0.65rem; font-size: 0.76rem; }
 .btn:hover { transform: translateY(-1px); }
 .btn-primary { background: var(--accent); color: #06101c; }
 .btn-ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
 .btn-ghost:hover { border-color: var(--accent); }
 .btn-ghost.active { border-color: var(--gold); color: var(--gold); }
 
-.layout { max-width: 1480px; margin: 1.5rem auto; padding: 0 1.5rem 3rem; }
+.layout { max-width: 1520px; margin: 1.5rem auto; padding: 0 1.5rem 3rem; }
 
 .metrics {
   display: grid;
@@ -184,12 +185,12 @@ select {
 
 .workspace {
   display: grid;
-  grid-template-columns: 1fr 430px;
+  grid-template-columns: 1fr 470px;
   gap: 1.25rem;
   align-items: start;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1140px) {
   .workspace { grid-template-columns: 1fr; }
 }
 
@@ -198,7 +199,7 @@ select {
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: auto;
-  max-height: 74vh;
+  max-height: 76vh;
 }
 
 table { width: 100%; border-collapse: collapse; }
@@ -248,7 +249,7 @@ tbody tr.selected { background: rgba(56, 189, 248, 0.16); }
   padding: 1.25rem;
   position: sticky;
   top: 5rem;
-  max-height: 82vh;
+  max-height: 84vh;
   overflow-y: auto;
 }
 .drawer-placeholder h3 { color: var(--accent); font-size: 1rem; margin-bottom: 0.5rem; }
@@ -256,27 +257,66 @@ tbody tr.selected { background: rgba(56, 189, 248, 0.16); }
 .drawer-placeholder ul { padding-left: 1.2rem; color: var(--muted); font-size: 0.84rem; }
 .drawer-placeholder li { margin-bottom: 0.35rem; }
 
-.drawer-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+.drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
 .drawer h2 { font-family: var(--mono); font-size: 1.15rem; color: var(--accent); word-break: break-word; }
 
+.badge-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; }
 .risk-badge {
   display: inline-block;
   font-size: 0.72rem;
   font-weight: 700;
-  padding: 0.2rem 0.55rem;
+  padding: 0.18rem 0.55rem;
   border-radius: 999px;
-  margin-top: 0.35rem;
 }
 .risk-safe { background: rgba(52, 211, 153, 0.15); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
 .risk-warn { background: rgba(245, 158, 11, 0.15); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.35); }
 .risk-danger { background: rgba(248, 113, 113, 0.15); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
+.admin-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(129, 140, 248, 0.16);
+  color: #c7d2fe;
+  border: 1px solid rgba(129, 140, 248, 0.4);
+}
+
+.tabs {
+  display: flex;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+.tab-btn {
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab-btn.active {
+  background: var(--accent);
+  color: #06101c;
+  border-color: var(--accent);
+}
 
 .explain-card {
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.85rem;
-  margin: 0.85rem 0;
+  margin: 0.75rem 0;
   font-size: 0.85rem;
 }
 .explain-card p { margin-bottom: 0.45rem; }
@@ -286,7 +326,7 @@ tbody tr.selected { background: rgba(56, 189, 248, 0.16); }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
-  margin-bottom: 0.9rem;
+  margin-bottom: 0.85rem;
 }
 .anatomy-box {
   background: var(--bg);
@@ -295,17 +335,43 @@ tbody tr.selected { background: rgba(56, 189, 248, 0.16); }
   padding: 0.55rem 0.7rem;
 }
 .anatomy-box span { display: block; font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
-.anatomy-box strong { font-family: var(--mono); font-size: 0.86rem; color: var(--text); }
+.anatomy-box strong { font-family: var(--mono); font-size: 0.84rem; color: var(--text); word-break: break-word; }
+
+.variant-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.35rem; }
+.variant-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.78rem;
+}
+.variant-item code { color: var(--accent); }
 
 .section-title {
   display: block;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
   font-weight: 700;
-  margin: 0.9rem 0 0.4rem;
+  margin: 0.95rem 0 0.4rem;
 }
+
+.custom-arg-input {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 0.45rem 0.65rem;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  margin-bottom: 0.55rem;
+}
+.custom-arg-input:focus { outline: none; border-color: var(--accent); }
 
 .builder-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
 .toggle-pill {
@@ -328,15 +394,39 @@ tbody tr.selected { background: rgba(56, 189, 248, 0.16); }
   background: #061326;
   border: 1px solid rgba(56, 189, 248, 0.35);
   border-radius: 8px;
-  padding: 0.75rem;
+  padding: 0.7rem;
   font-family: var(--mono);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: #f8fafc;
-  margin: 0.5rem 0 0.7rem;
+  margin: 0.45rem 0 0.65rem;
   word-break: break-word;
 }
 
-.related-list { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+.example-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  margin-bottom: 0.55rem;
+}
+.example-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.example-card code {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--accent);
+  word-break: break-word;
+}
+
+.related-list { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
 .related-pill {
   background: var(--bg);
   border: 1px solid var(--border);
