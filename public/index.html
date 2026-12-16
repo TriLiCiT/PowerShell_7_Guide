@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PowerShell 7.1 Explorer (Node.js)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="prompt">PS&gt;</span>
+      <div>
+        <h1>PowerShell 7.1 Command Explorer</h1>
+        <p>Powered by Node.js + Express</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="favFilterBtn" type="button" class="btn btn-ghost">★ Saved (<span id="favCount">0</span>)</button>
+      <button id="resetBtn" type="button" class="btn btn-primary">Reset Filters</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="metrics">
+      <div class="metric-card">
+        <span>Matching Commands</span>
+        <strong id="countTotal">0</strong>
+      </div>
+      <div class="metric-card">
+        <span>Cmdlets</span>
+        <strong id="countCmdlets">0</strong>
+      </div>
+      <div class="metric-card">
+        <span>Functions</span>
+        <strong id="countFunctions">0</strong>
+      </div>
+      <div class="metric-card">
+        <span>Aliases</span>
+        <strong id="countAliases">0</strong>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <input type="text" id="searchBox"
+        placeholder="Search by name, noun, module, or wildcard (e.g. Get-*Net*, Dism)..." autocomplete="off" />
+      <div class="toolbar-row">
+        <div id="typeChips" class="chips">
+          <button type="button" class="chip active" data-type="ALL">All</button>
+          <button type="button" class="chip" data-type="Cmdlet">Cmdlet</button>
+          <button type="button" class="chip" data-type="Function">Function</button>
+          <button type="button" class="chip" data-type="Alias">Alias</button>
+        </div>
+
+        <select id="verbSelect" aria-label="Filter by Verb">
+          <option value="ALL">All Verbs</option>
+        </select>
+
+        <select id="moduleSelect" aria-label="Filter by Module">
+          <option value="ALL">All Modules</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>★</th>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Module</th>
+              <th>Version</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+
+      <aside id="detailDrawer" class="drawer empty">
+        <p class="drawer-placeholder">Select any command row to inspect its verb/noun breakdown, build a snippet, and
+          see sibling commands in the same module.</p>
+      </aside>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/app.js" defer></script>
+</body>
+
+</html>
